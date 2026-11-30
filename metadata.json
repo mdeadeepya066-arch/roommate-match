@@ -1,0 +1,6 @@
+{
+  "name": "Roommate Match",
+  "description": "Voice-first roommate and flat discovery platform for students and working professionals in India.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
