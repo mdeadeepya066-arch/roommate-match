@@ -1,8 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Sparkles, X, RotateCcw, CheckCircle2, LayoutGrid, Map as MapIcon } from 'lucide-react';
 import { APIProvider } from '@vis.gl/react-google-maps';
-import { onAuthStateChanged, signInWithPopup, signOut, type User as FirebaseUser } from 'firebase/auth';
-import { auth, googleProvider, isFirebaseConfigured } from './firebase';
 import { SAMPLE_LISTINGS } from './data/listings';
 import {
   getCityAndStateForLocality,
@@ -42,21 +40,6 @@ import {
   saveSubscription,
   saveUserProfile,
 } from './utils/storage';
-import {
-  loadChatThreadsFromFirestore,
-  loadConnectionsFromFirestore,
-  loadOrInitSubscription,
-  loadOrInitUserProfile,
-  loadReportsFromFirestore,
-  loadSavedListingIdsFromFirestore,
-  saveConnectionToFirestore,
-  saveReportToFirestore,
-  syncChatMessageToFirestore,
-  syncSubscriptionToFirestore,
-  syncUserProfileToFirestore,
-  toggleSavedListingInFirestore,
-  updateReportBlockedInFirestore,
-} from './utils/firestoreSync';
 import { ActiveTab, Header } from './components/Header';
 import { VoiceHero } from './components/VoiceHero';
 import { FilterBar } from './components/FilterBar';
@@ -85,7 +68,6 @@ const DEFAULT_FILTERS: FilterState = {
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('discover');
-  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
 
   const [userProfile, setUserProfile] = useState<UserProfile>(() => loadUserProfile());
   const [profileDraft, setProfileDraft] = useState<UserProfile>(() => loadUserProfile());
@@ -150,83 +132,6 @@ export default function App() {
     };
   }, [mapsApiKey]);
 
-  // Sync authenticated Google user's state with Firestore when available
-  useEffect(() => {
-    if (!auth) return;
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      setFirebaseUser(user);
-      if (!user) return;
-
-      try {
-        const localProf = loadUserProfile();
-        const seededProfile: UserProfile = {
-          ...localProf,
-          name: user.displayName || localProf.name,
-        };
-        const remoteProfile = await loadOrInitUserProfile(user.uid, seededProfile, user.email);
-        setUserProfile(remoteProfile);
-        setProfileDraft(remoteProfile);
-        saveUserProfile(remoteProfile);
-
-        const localSub = loadSubscription();
-        const remoteSub = await loadOrInitSubscription(user.uid, localSub);
-        setSubscription(remoteSub);
-        saveSubscription(remoteSub);
-
-        const [remoteSaved, remoteConns, remoteReps, remoteChats] = await Promise.all([
-          loadSavedListingIdsFromFirestore(user.uid),
-          loadConnectionsFromFirestore(user.uid),
-          loadReportsFromFirestore(user.uid),
-          loadChatThreadsFromFirestore(user.uid),
-        ]);
-
-        if (remoteSaved.length > 0) {
-          setSavedIds(remoteSaved);
-          saveSavedIds(remoteSaved);
-        }
-        if (remoteConns.length > 0) {
-          setConnections(remoteConns);
-          saveConnections(remoteConns);
-        }
-        if (remoteReps.length > 0) {
-          setReports(remoteReps);
-          saveReports(remoteReps);
-        }
-        if (remoteChats.length > 0) {
-          setChatThreads(remoteChats);
-          saveChatThreads(remoteChats);
-        }
-      } catch (err) {
-        console.warn('Firestore sync warning (localStorage remains active):', err);
-      }
-    });
-    return () => unsubscribe();
-  }, []);
-
-  const handleSignInWithGoogle = async () => {
-    if (!auth || !googleProvider) {
-      showToast('Firebase Auth is not configured in this environment.');
-      return;
-    }
-    try {
-      await signInWithPopup(auth, googleProvider);
-      showToast('Signed in with Google — syncing your profile and monthly quota.');
-    } catch (err) {
-      console.warn('Google sign-in cancelled or failed:', err);
-      showToast('Google sign-in was cancelled or blocked by popup settings.');
-    }
-  };
-
-  const handleSignOut = async () => {
-    if (!auth) return;
-    try {
-      await signOut(auth);
-      showToast('Signed out. Local browser storage remains available.');
-    } catch (err) {
-      console.warn('Sign out error:', err);
-    }
-  };
-
   const blockedListingIds = useMemo(
     () => new Set(reports.filter((r) => r.blocked).map((r) => r.listingId)),
     [reports]
@@ -263,9 +168,6 @@ export default function App() {
       };
       setSubscription(updatedSub);
       saveSubscription(updatedSub);
-      if (firebaseUser) {
-        void syncSubscriptionToFirestore(firebaseUser.uid, updatedSub);
-      }
     }
 
     setActiveParsedQuery(parsed);
@@ -350,9 +252,6 @@ export default function App() {
       : savedIds.filter((id) => id !== listingId);
     setSavedIds(next);
     saveSavedIds(next);
-    if (firebaseUser) {
-      void toggleSavedListingInFirestore(firebaseUser.uid, listingId, willSave);
-    }
   };
 
   const ensureChatThreadForListing = (listing: FlatListing, initialUserMsg?: string) => {
@@ -377,9 +276,6 @@ export default function App() {
         );
         setChatThreads(updated);
         saveChatThreads(updated);
-        if (firebaseUser) {
-          void syncChatMessageToFirestore(firebaseUser.uid, updatedThread, newMsg);
-        }
       }
       return;
     }
@@ -421,11 +317,6 @@ export default function App() {
     const nextThreads = [newThread, ...chatThreads];
     setChatThreads(nextThreads);
     saveChatThreads(nextThreads);
-    if (firebaseUser) {
-      for (const m of messages) {
-        void syncChatMessageToFirestore(firebaseUser.uid, newThread, m);
-      }
-    }
   };
 
   const handleConnect = (listing: FlatListing, introNote?: string) => {
@@ -442,9 +333,6 @@ export default function App() {
       const next = [...connections, record];
       setConnections(next);
       saveConnections(next);
-      if (firebaseUser) {
-        void saveConnectionToFirestore(firebaseUser.uid, record);
-      }
       ensureChatThreadForListing(listing, record.introNote);
       showToast(`Connection request sent to ${listing.roommates[0]?.name || 'roommate'}.`);
     }
@@ -502,10 +390,6 @@ export default function App() {
       return next;
     });
 
-    if (firebaseUser && resolvedThread) {
-      void syncChatMessageToFirestore(firebaseUser.uid, resolvedThread, userMsg);
-    }
-
     setReplyingListingId(listingId);
 
     void sendConversationalChatMessage({
@@ -531,10 +415,6 @@ export default function App() {
             t.listingId === listingId ? { ...t, messages: [...t.messages, replyMsg] } : t
           );
           saveChatThreads(next);
-          const updatedThread = next.find((t) => t.listingId === listingId);
-          if (firebaseUser && updatedThread) {
-            void syncChatMessageToFirestore(firebaseUser.uid, updatedThread, replyMsg);
-          }
           return next;
         });
 
@@ -556,9 +436,6 @@ export default function App() {
     setUserProfile(nextProfile);
     setProfileDraft(nextProfile);
     saveUserProfile(nextProfile);
-    if (firebaseUser) {
-      void syncUserProfileToFirestore(firebaseUser.uid, nextProfile, firebaseUser.email);
-    }
     showToast('Profile saved — compatibility scores refreshed.');
   };
 
@@ -589,9 +466,6 @@ export default function App() {
     const nextReports = [record, ...reports];
     setReports(nextReports);
     saveReports(nextReports);
-    if (firebaseUser) {
-      void saveReportToFirestore(firebaseUser.uid, record);
-    }
 
     if (blockListing) {
       const nextThreads = chatThreads.filter((t) => t.listingId !== reportingListing.id);
@@ -608,17 +482,11 @@ export default function App() {
   };
 
   const handleUnblockListing = (listingId: string) => {
-    const affected = reports.filter((r) => r.listingId === listingId && r.blocked);
     const nextReports = reports.map((r) =>
       r.listingId === listingId ? { ...r, blocked: false } : r
     );
     setReports(nextReports);
     saveReports(nextReports);
-    if (firebaseUser) {
-      for (const rep of affected) {
-        void updateReportBlockedInFirestore(firebaseUser.uid, rep.id, false);
-      }
-    }
     showToast('Listing unblocked and restored to Discover.');
   };
 
@@ -630,9 +498,6 @@ export default function App() {
     };
     setSubscription(next);
     saveSubscription(next);
-    if (firebaseUser) {
-      void syncSubscriptionToFirestore(firebaseUser.uid, next);
-    }
     showToast('Vibe Plus activated — unlimited voice searches unlocked.');
   };
 
@@ -644,9 +509,6 @@ export default function App() {
     };
     setSubscription(next);
     saveSubscription(next);
-    if (firebaseUser) {
-      void syncSubscriptionToFirestore(firebaseUser.uid, next);
-    }
     showToast('Switched back to Starter Free plan.');
   };
 
@@ -659,9 +521,6 @@ export default function App() {
     };
     setSubscription(next);
     saveSubscription(next);
-    if (firebaseUser) {
-      void syncSubscriptionToFirestore(firebaseUser.uid, next);
-    }
     showToast(`Monthly free search quota reset to ${MONTHLY_FREE_VOICE_LIMIT} remaining.`);
   };
 
@@ -861,10 +720,6 @@ export default function App() {
               isPlusPlan={subscription.plan === 'plus'}
               onOpenPlans={() => setActiveTab('plans')}
               voiceInputRef={voiceInputRef}
-              firebaseUser={firebaseUser}
-              isFirebaseAvailable={isFirebaseConfigured}
-              onSignInWithGoogle={handleSignInWithGoogle}
-              onSignOut={handleSignOut}
             />
 
             <div
@@ -1049,10 +904,6 @@ export default function App() {
             reports={reports}
             onSaveProfile={handleSaveProfile}
             onUnblockListing={handleUnblockListing}
-            firebaseUser={firebaseUser}
-            isFirebaseAvailable={isFirebaseConfigured}
-            onSignInWithGoogle={handleSignInWithGoogle}
-            onSignOut={handleSignOut}
           />
         )}
 
@@ -1067,9 +918,6 @@ export default function App() {
             onUpgradeToPlus={handleUpgradeToPlus}
             onDowngradeToFree={handleDowngradeToFree}
             onResetMonthlyQuota={handleResetMonthlyQuota}
-            firebaseUser={firebaseUser}
-            isFirebaseAvailable={isFirebaseConfigured}
-            onSignInWithGoogle={handleSignInWithGoogle}
           />
         )}
       </main>
@@ -1085,7 +933,7 @@ export default function App() {
             <span>Find a Room, Find Your Vibe!</span>
           </div>
           <p className="text-center sm:text-right">
-            Zero-brokerage roommate & flat discovery across Andhra Pradesh & Telangana · Works offline or with Google Sync
+            Zero-brokerage roommate & flat discovery across Andhra Pradesh & Telangana · Stored locally in your browser
           </p>
         </div>
       </footer>

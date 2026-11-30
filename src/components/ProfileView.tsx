@@ -4,13 +4,9 @@ import {
   UserCheck,
   Save,
   RotateCcw,
-  LogIn,
-  LogOut,
-  Cloud,
   Sparkles,
   MapPin,
 } from 'lucide-react';
-import type { User as FirebaseUser } from 'firebase/auth';
 import {
   FoodPreference,
   ReportRecord,
@@ -37,10 +33,6 @@ interface ProfileViewProps {
   reports: ReportRecord[];
   onSaveProfile: (next: UserProfile) => void;
   onUnblockListing: (listingId: string) => void;
-  firebaseUser: FirebaseUser | null;
-  isFirebaseAvailable: boolean;
-  onSignInWithGoogle: () => void;
-  onSignOut: () => void;
 }
 
 export const ProfileView: React.FC<ProfileViewProps> = ({
@@ -51,10 +43,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   reports,
   onSaveProfile,
   onUnblockListing,
-  firebaseUser,
-  isFirebaseAvailable,
-  onSignInWithGoogle,
-  onSignOut,
 }) => {
   const [form, setForm] = useState<UserProfile>(profile);
   const [savedNotice, setSavedNotice] = useState(false);
@@ -145,44 +133,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             Compatibility scores across all flats update immediately when you save your routine and preferences.
           </p>
         </div>
-
-        {isFirebaseAvailable && (
-          <div className="bg-white border border-slate-200 rounded-xl px-4 py-2.5 flex items-center gap-3 shadow-sm">
-            {firebaseUser ? (
-              <>
-                <Cloud className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
-                <div className="text-xs">
-                  <p className="font-semibold text-slate-900">
-                    {firebaseUser.displayName || 'Google Account'}
-                  </p>
-                  <p className="text-slate-500">{firebaseUser.email} · Cloud synced</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={onSignOut}
-                  className="ml-2 min-h-[34px] px-3 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1 cursor-pointer"
-                >
-                  <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Sign out</span>
-                </button>
-              </>
-            ) : (
-              <>
-                <span className="text-xs text-slate-600">
-                  Sync profile & 15-search quota across devices
-                </span>
-                <button
-                  type="button"
-                  onClick={onSignInWithGoogle}
-                  className="min-h-[36px] px-3.5 rounded-lg bg-blue-900 hover:bg-blue-950 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Sign in with Google</span>
-                </button>
-              </>
-            )}
-          </div>
-        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -465,7 +415,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               </span>
             ) : (
               <span className="text-xs text-slate-500">
-                {firebaseUser ? 'Synced to Firestore & localStorage' : 'Stored locally in browser'}
+                Stored locally in browser
               </span>
             )}
 

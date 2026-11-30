@@ -1,6 +1,5 @@
 import React from 'react';
-import { Check, Crown, RotateCcw, Sparkles, Cloud } from 'lucide-react';
-import type { User as FirebaseUser } from 'firebase/auth';
+import { Check, Crown, RotateCcw, Sparkles } from 'lucide-react';
 import { SubscriptionState } from '../types';
 
 interface PlansViewProps {
@@ -8,9 +7,6 @@ interface PlansViewProps {
   onUpgradeToPlus: () => void;
   onDowngradeToFree: () => void;
   onResetMonthlyQuota: () => void;
-  firebaseUser: FirebaseUser | null;
-  isFirebaseAvailable: boolean;
-  onSignInWithGoogle: () => void;
 }
 
 export const PlansView: React.FC<PlansViewProps> = ({
@@ -18,9 +14,6 @@ export const PlansView: React.FC<PlansViewProps> = ({
   onUpgradeToPlus,
   onDowngradeToFree,
   onResetMonthlyQuota,
-  firebaseUser,
-  isFirebaseAvailable,
-  onSignInWithGoogle,
 }) => {
   const remaining = Math.max(
     0,
@@ -68,16 +61,6 @@ export const PlansView: React.FC<PlansViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {isFirebaseAvailable && !firebaseUser && (
-              <button
-                type="button"
-                onClick={onSignInWithGoogle}
-                className="min-h-[38px] px-3.5 py-2 rounded-xl bg-blue-900 hover:bg-blue-950 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <Cloud className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Sign in to Sync Usage</span>
-              </button>
-            )}
             <button
               type="button"
               onClick={onResetMonthlyQuota}
@@ -104,11 +87,7 @@ export const PlansView: React.FC<PlansViewProps> = ({
                 {subscription.searchesUsedThisMonth} used · {remaining} left on Free Tier (resets on
                 the 1st of next month)
               </span>
-              <span>
-                {firebaseUser
-                  ? `Synced to Google account (${firebaseUser.email})`
-                  : 'Saved locally in your browser'}
-              </span>
+              <span>Saved locally in your browser</span>
             </div>
           </div>
         )}

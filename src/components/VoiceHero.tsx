@@ -10,13 +10,9 @@ import {
   RotateCcw,
   Volume2,
   AlertCircle,
-  LogIn,
-  LogOut,
-  Cloud,
   Loader2,
   AudioLines,
 } from 'lucide-react';
-import type { User as FirebaseUser } from 'firebase/auth';
 import {
   FoodPreference,
   FurnishingType,
@@ -46,10 +42,6 @@ interface VoiceHeroProps {
   isPlusPlan: boolean;
   onOpenPlans: () => void;
   voiceInputRef?: React.RefObject<HTMLTextAreaElement | null>;
-  firebaseUser: FirebaseUser | null;
-  isFirebaseAvailable: boolean;
-  onSignInWithGoogle: () => void;
-  onSignOut: () => void;
 }
 
 interface SpeechRecognitionAlternativeLike {
@@ -125,10 +117,6 @@ export const VoiceHero: React.FC<VoiceHeroProps> = ({
   isPlusPlan,
   onOpenPlans,
   voiceInputRef,
-  firebaseUser,
-  isFirebaseAvailable,
-  onSignInWithGoogle,
-  onSignOut,
 }) => {
   const [voiceEngine, setVoiceEngine] = useState<VoiceEngine>('webspeech');
   const language: LanguageCode = 'en-IN';
@@ -685,41 +673,9 @@ export const VoiceHero: React.FC<VoiceHeroProps> = ({
           {/* Left column: Welcome & Continuous Voice Microphone CTA */}
           <div className="lg:col-span-7 flex flex-col justify-between">
             <div>
-              <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-                <p className="text-xs sm:text-sm font-medium text-violet-700">
-                  Voice-First Flat & Roommate Matching · Andhra Pradesh & Telangana
-                </p>
-
-                {isFirebaseAvailable && (
-                  <div>
-                    {firebaseUser ? (
-                      <div className="inline-flex items-center gap-2 text-xs text-slate-600">
-                        <Cloud className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
-                        <span className="truncate max-w-[160px] font-medium text-slate-800">
-                          {firebaseUser.displayName || firebaseUser.email}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={onSignOut}
-                          className="text-xs font-semibold text-violet-700 hover:underline inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          <LogOut className="w-3 h-3" aria-hidden="true" />
-                          <span>Sign out</span>
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={onSignInWithGoogle}
-                        className="min-h-[34px] px-3 py-1 rounded-lg border border-slate-200 bg-white hover:border-violet-300 hover:text-violet-700 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                      >
-                        <LogIn className="w-3.5 h-3.5 text-violet-700" aria-hidden="true" />
-                        <span>Sign in with Google</span>
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
+              <p className="text-xs sm:text-sm font-medium text-violet-700 mb-3">
+                Voice-First Flat & Roommate Matching · Andhra Pradesh & Telangana
+              </p>
 
               <h1
                 className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 leading-[1.12] max-w-2xl"
